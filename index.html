@@ -101,12 +101,13 @@ var codigo=(location.hash.match(/^#([a-f0-9]{40})$/)||[])[1]||'',GOOGLE='https:/
 function chama(f){return posta(f,[].slice.call(arguments,1))}
 function motivo(e){var t=String(e&&e.message||''),k=t.indexOf('AjudAI: ');return k>=0?t.slice(k+8):'Não consegui salvar. Confira a internet e tente de novo.'}
 // tudo o que a pessoa muda fica aqui; só o que mudou vai para o Google, logo depois e também ao sair da página
-var loja={d:{},s:{},indo:0,tem:function(k){return Object.prototype.hasOwnProperty.call(this.d,k)},getItem:function(k){return this.tem(k)?this.d[k]:null},
+var loja={d:{},s:{},voo:{},indo:0,tem:function(k){return Object.prototype.hasOwnProperty.call(this.d,k)},getItem:function(k){return this.tem(k)?this.d[k]:null},
  setItem:function(k,v){v=String(v);if(this.tem(k)&&this.d[k]===v)return;this.d[k]=v;this.s[k]=1;this.agenda()},removeItem:function(k){if(this.tem(k)){delete this.d[k];this.s[k]=1;this.agenda()}},
  agenda:function(t){clearTimeout(espera);espera=setTimeout(function(){loja.manda()},t||800)},
- manda:function(sair){var ks=Object.keys(this.s),m={s:{},d:[]},b;if(!ks.length||(this.indo&&!sair))return;ks.forEach(function(k){if(loja.tem(k))m.s[k]=loja.d[k];else m.d.push(k)});b=JSON.stringify(m);this.s={};this.indo++;
-  posta('mudar',[b],sair&&b.length<30000).then(function(){loja.indo--;var q=document.getElementById('rede');if(q)q.textContent='';if(Object.keys(loja.s).length)loja.agenda()},function(e){loja.indo--;ks.forEach(function(k){loja.s[k]=1});var q=document.getElementById('rede')||document.getElementById('res');if(q)q.textContent=motivo(e);loja.agenda(8000)})}};
+ manda:function(sair){if(sair)for(var x in this.voo)this.s[x]=1;var ks=Object.keys(this.s),m={s:{},d:[]},b;if(!ks.length||(this.indo&&!sair))return;ks.forEach(function(k){if(loja.tem(k))m.s[k]=loja.d[k];else m.d.push(k)});b=JSON.stringify(m);this.s={};this.indo++;ks.forEach(function(k){loja.voo[k]=1});function pousa(){ks.forEach(function(k){delete loja.voo[k]})}
+  posta('mudar',[b],sair&&b.length<30000).then(function(){loja.indo--;pousa();var q=document.getElementById('rede');if(q)q.textContent='';if(Object.keys(loja.s).length)loja.agenda()},function(e){loja.indo--;pousa();ks.forEach(function(k){loja.s[k]=1});var q=document.getElementById('rede')||document.getElementById('res');if(q)q.textContent=motivo(e);loja.agenda(8000)})}};
 function sai(){clearTimeout(espera);loja.manda(true)}
+window.addEventListener('beforeunload',function(e){var n=0;Object.keys(Object.assign({},loja.s,loja.voo)).forEach(function(k){n+=(loja.d[k]||'').length});if(n>25000)e.preventDefault()}); // grande demais para ir na saída: o navegador pergunta antes de fechar
 window.addEventListener('pagehide',sai);document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')sai();else if(Object.keys(loja.s).length)loja.agenda()});
 // texto salvo volta sem nada além da formatação simples
 function limpa(h){var d=new DOMParser().parseFromString(h,'text/html');[].slice.call(d.body.querySelectorAll('*')).forEach(function(e){if(!/^(P|DIV|SPAN|B|STRONG|I|EM|BR|UL|OL|LI|H3|H4|ARTICLE)$/.test(e.tagName)){e.remove();return}[].slice.call(e.attributes).forEach(function(a){if(a.name!=='class')e.removeAttribute(a.name)})});return d.body.innerHTML}
@@ -347,7 +348,7 @@ var cru='',ult=0,indo=false;
 function ocupada(tudo){var a=document.activeElement,m=AJ.MEM||{},x=$('cxm');return Object.keys(loja.s).length||loja.indo||document.querySelector('.gr')||(a&&(a.isContentEditable||/^(TEXTAREA|SELECT)$/.test(a.tagName)||(a.tagName==='INPUT'&&!/^(checkbox|radio|button)$/.test(a.type))))||(tudo&&(!$('fim').hidden||(x&&(x.value.trim()||!$('cxf').hidden))||Object.keys(m).some(function(k){return m[k]})))}
 function novidade(){if(indo||!cru||document.visibilityState==='hidden'||Date.now()-ult<60000||ocupada())return;indo=true;ult=Date.now();chama('abrir').then(function(r){indo=false;if(!r.aceite||ocupada())return;
  P.mensagens=r.mensagens;P.cv=r.cv;if(JSON.stringify(P.contas)!==JSON.stringify(r.contas)){P.contas=r.contas;AJ.contas()}
- if(r.conteudo===cru)return;var n=JSON.parse(r.conteudo),v=JSON.parse(cru),so=['vagas','perguntas','pessoas','respostas','busca'];function resto(c){var o=Object.assign({},c.ACAO);so.forEach(function(k){delete o[k]});return JSON.stringify([c,o],function(k,x){return k==='ACAO'?undefined:x})}
+ if(r.conteudo===cru)return;var n=JSON.parse(r.conteudo),v=JSON.parse(cru),so=['vagas','contatos','perguntas','pessoas','respostas','busca'];function resto(c){var o=Object.assign({},c.ACAO);so.forEach(function(k){delete o[k]});return JSON.stringify([c,o],function(k,x){return k==='ACAO'?undefined:x})}
  if(resto(n)!==resto(v)){if(!ocupada(true))location.reload();return}
  cru=r.conteudo;so.forEach(function(k){if(n.ACAO&&k in n.ACAO)ACAO[k]=n.ACAO[k];else delete ACAO[k]});AJ.desenha()},function(){indo=false})}
 document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible'){ult=Math.min(ult,Date.now()-60000+1500);setTimeout(novidade,1600)}});setInterval(novidade,5000);
